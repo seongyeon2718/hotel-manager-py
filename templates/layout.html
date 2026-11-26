@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>{% if user and user.property_name %}{{ user.property_name }}{% else %}숙박업소 통합 관리{% endif %} 객실관리</title>
+<link rel="stylesheet" href="/css/app.css?v=5">
+<script>
+window.addEventListener("pageshow", function (e) {
+    if (e.persisted) location.reload();
+});
+</script>
+</head>
+<body data-ctx="">
+<div class="app">
+{% if user and user.role == 'ADMIN' %}
+<div class="hdr admin">
+    <span class="ttl">서비스 관리자</span>
+    <nav>
+        <a href="/admin" class="{{ 'on' if menu == 'admin' else '' }}">숙소 목록</a>
+    </nav>
+    <span class="r">{{ user.name }}</span>
+    <span class="r"><a href="/logout">로그아웃</a></span>
+</div>
+{% elif user %}
+<div class="hdr">
+    <span class="ttl">{{ user.property_name }} 객실관리</span>
+    <nav>
+        <a href="/board" class="{{ 'on' if menu == 'board' else '' }}">현황판</a>
+        <a href="/reservations" class="{{ 'on' if menu == 'reservation' else '' }}">예약관리</a>
+        <a href="/cleaning" class="{{ 'on' if menu == 'cleaning' else '' }}">청소</a>
+        <a href="/price" class="{{ 'on' if menu == 'price' else '' }}">가격관리 {% if rec_count > 0 %}<span class="bdg">추천 {{ rec_count }}</span>{% endif %}</a>
+        <a href="/sales" class="{{ 'on' if menu == 'sales' else '' }}">매출통계</a>
+        <a href="/messages" class="{{ 'on' if menu == 'message' else '' }}">문자·알림 {% if unread_count > 0 %}<span class="bdg red">{{ unread_count }}</span>{% endif %}</a>
+        <a href="/logs" class="{{ 'on' if menu == 'log' else '' }}">변경기록</a>
+        <a href="/settings" class="{{ 'on' if menu == 'settings' else '' }}">설정</a>
+    </nav>
+    <span class="r">{{ now_text }}</span>
+    <span class="r"><a href="/logout">로그아웃</a></span>
+</div>
+{% endif %}
+{% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+{% block body %}{% endblock %}
+</div>
+</body>
+</html>

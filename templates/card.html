@@ -1,0 +1,103 @@
+{% if missing or not b %}
+<div class="pb note">객실을 찾을 수 없습니다.</div>
+{% else %}
+<div class="pb">
+    {% if r %}
+        <div class="f">
+            <label>예약자</label><span>{{ r.guest_name }} ({{ r.guest_count }}명)</span>
+            <label>연락처</label><span>{{ r.guest_phone }}</span>
+            <label>채널</label><span>{{ r.channel_name }}{% if r.ota_no %} <span class="note">{{ r.ota_no }}</span>{% endif %}</span>
+            <label>유형 · 타입</label><span>{{ r.stay_label }} · {{ r.room_type_name }}</span>
+            <label>객실</label><span>{{ b.room_no }}호 · {{ b.status_label }}</span>
+            <label>이용 예정</label><span>{{ r.start_at_text }} ~ {{ r.end_at_text }}{% if r.stay_type != 'RENT' %} ({{ r.nights }}박){% endif %}</span>
+            <label>실제 입실</label><span>{{ r.checkin_at_text or '-' }}</span>
+            <label>실제 퇴실</label><span>{{ r.checkout_at_text or '-' }}</span>
+            <label>연장</label><span>{{ r.extended_min }}분</span>
+            <label>예약 금액</label><span>{{ r.total_price|won }}원</span>
+            <label>수수료</label><span>{{ r.commission|won }}원 (예약 시점 {{ r.fee_rate }}% 고정)</span>
+            <label>미결제</label><span class="{{ 'up' if r.unpaid > 0 else '' }}">{{ r.unpaid|won }}원</span>
+            <label>요청 사항</label><span>{{ r.request_memo or '-' }}</span>
+            {% if r.cancel_reason %}<label>취소 사유</label><span>{{ r.cancel_reason }}</span>{% endif %}
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:8px">
+            <a class="btn sm" href="/reservations/{{ r.reservation_id }}">예약 상세 페이지</a>
+        </div>
+    {% else %}
+        <div class="note">{{ b.room_no }}호 · {{ b.status_label }}. 배정된 예약이 없습니다.</div>
+    {% endif %}
+
+    {% if b.status == 'MAINTENANCE' %}
+        <h4>판매중지 사유</h4>
+        <form method="post" action="/board/room/{{ b.room_id }}" class="row">
+            <input type="hidden" name="cmd" value="reason">
+            <input type="text" name="value" maxlength="200" value="{{ b.block_reason or '' }}" placeholder="사유" style="flex:1">
+            <button class="btn">사유 저장</button>
+        </form>
+    {% endif %}
+
+    <h4>현황판 메모</h4>
+    <form method="post" action="/board/room/{{ b.room_id }}/memo">
+        <div class="row">
+            <input type="text" name="memo" maxlength="80" value="{{ b.board_memo or '' }}" placeholder="예: 아침 6시 택시 요청 / 24°C" style="flex:1">
+            <button class="btn pri">메모 저장</button>
+        </div>
+        <p class="note">검은 막대에 표시됩니다. / 뒤에 적으면 칸 오른쪽에 짧게 나옵니다. 비우면 지웁니다.</p>
+    </form>
+
+    {% if r %}
+        <h4>현장 결제</h4>
+        <table class="g">
+            <thead><tr><th>시각</th><th>구분</th><th>수단</th><th class="n">금액</th><th>메모</th><th></th></tr></thead>
+            <tbody>
+            {% for p in payments %}
+                <tr class="{{ 'muted' if p.canceled else '' }}">
+                    <td>{{ p.paid_at_text }}</td><td>{{ p.kind_label }}</td><td>{{ p.method }}</td>
+                    <td class="n">{{ p.amount|won }}</td><td>{{ p.memo }}</td>
+                    <td>
+                        {% if p.canceled %}취소됨
+                        {% else %}
+                            <form class="inline" method="post" action="/reservations/{{ r.reservation_id }}/payments/{{ p.payment_id }}/cancel" onsubmit="return confirm('결제를 취소할까요?')">
+                                <input type="hidden" name="next" value="board">
+                                <button class="btn sm">취소</button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="note">결제 기록이 없습니다.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if r.status != 'CANCELED' %}
+        <form class="row" method="post" action="/reservations/{{ r.reservation_id }}/payments" style="margin-top:6px">
+            <input type="hidden" name="next" value="board">
+            <select name="kind" onchange="var s=this.form.querySelector('.stay-days'); var h=this.form.querySelector('.ext-hours'); if(s) s.style.display=this.value==='STAY_EXTEND'?'':'none'; if(h) h.style.display=this.value==='EXTEND'?'':'none';">
+                <option value="ROOM">객실 요금</option>
+                <option value="EXTEND">시간연장</option>
+                <option value="STAY_EXTEND">숙박연장</option>
+                <option value="EXTRA_PERSON">인원 추가</option>
+                <option value="ETC">기타</option>
+            </select>
+            <span class="ext-hours" style="display:none"><input type="number" name="hours" min="1" max="12" value="1" style="width:58px" title="연장 시간">시간</span>
+            <span class="stay-days" style="display:none"><input type="number" name="nights" min="1" max="14" value="1" style="width:58px" title="연장 일수">일</span>
+            <select name="method"><option value="CARD">카드</option><option value="CASH">현금</option><option value="TRANSFER">계좌이체</option></select>
+            <input type="number" name="amount" min="0" step="1000" value="{{ r.unpaid if r.unpaid > 0 else '' }}" placeholder="금액" style="width:100px">
+            <input type="text" name="memo" placeholder="결제 메모" maxlength="200" style="width:110px">
+            <button class="btn pri">결제 추가</button>
+        </form>
+        {% endif %}
+
+        <h4>변경 기록</h4>
+        <table class="g">
+            <thead><tr><th>시각</th><th>항목</th><th>이전</th><th>이후</th></tr></thead>
+            <tbody>
+            {% for l in logs %}
+                <tr><td>{{ l.changed_at_text }}</td><td>{{ l.field_name }}</td><td class="wrap">{{ l.before_value }}</td><td class="wrap">{{ l.after_value }}</td></tr>
+            {% else %}
+                <tr><td colspan="4" class="note">변경 기록이 없습니다.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</div>
+{% endif %}

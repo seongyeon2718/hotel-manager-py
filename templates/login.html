@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>로그인 · 숙박업소 통합 관리</title>
+<link rel="stylesheet" href="/css/app.css">
+<script>
+window.addEventListener("pageshow", function (e) {
+    var nav = performance.getEntriesByType("navigation")[0];
+    if (e.persisted || (nav && nav.type === "back_forward")) location.reload();
+});
+</script>
+</head>
+<body>
+<div class="login">
+    <section class="pn">
+        <div class="ph"><span>숙박업소 통합 관리 시스템</span><span class="s">숙소 계정 로그인</span></div>
+        <form class="pb" method="post" action="/login">
+            {% if err %}<div class="flash err" style="margin:0 0 8px">{{ err }}</div>{% endif %}
+            <div class="f">
+                <label for="loginId">아이디</label>
+                <input type="text" id="loginId" name="loginId" value="{{ login_id }}" autofocus required>
+                <label for="password">비밀번호</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            <button class="btn pri" style="width:100%;justify-content:center;margin-top:12px">로그인</button>
+            <p class="note">계정은 자바 프로젝트와 같은 MySQL hotel DB를 씁니다.<br>
+               예시 계정: hotel01 / hotel1234 · admin / admin1234 · hotel02 / temp1234 (첫 로그인)</p>
+        </form>
+    </section>
+</div>
+</body>
+</html>

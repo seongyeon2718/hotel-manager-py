@@ -1,0 +1,146 @@
+{% extends "layout.html" %}
+{% block body %}
+<div class="tb">
+    <a class="btn pri" href="/reservations/new">+ 예약 등록</a>
+    <button class="btn" type="button" onclick="openWin('reportWin')">사장님께 보고</button>
+    <a class="btn" href="/handover">인수인계 {% if handover_count > 0 %}<span class="bdg red">{{ handover_count }}</span>{% endif %}</a>
+    <a class="btn" href="/simulation">시뮬레이션</a>
+    <span class="sep"></span>
+    <a class="btn" href="/board">새로고침</a>
+    <span class="sp"></span>
+    <span class="note">
+        <span class="sw s-free"></span>공실<span class="sw s-rent"></span>대실<span class="sw s-stay"></span>숙박<span class="sw s-cons"></span>연박<span class="sw s-clean"></span>청소 대기<span class="sw s-work"></span>청소 중<span class="sw s-insp"></span>점검 중<span class="sw s-stop"></span>판매중지
+        · 객실 우클릭 = 메뉴 · 더블클릭 = 예약 정보
+    </span>
+    {% if booking_auto %}<span class="note" style="margin-left:10px">새로 받는 대실·숙박만 빈 객실과 마감에 맞춥니다.</span>{% endif %}
+    <form class="inline" method="post" action="/board/booking-auto" style="margin-left:10px"
+          title="새로 받는 예약만 빈 객실과 마감에 맞춥니다. 이미 받은 예약 시간은 바꾸지 않습니다.">
+        <input type="hidden" name="on" value="{{ 'false' if booking_auto else 'true' }}">
+        <button class="btn{{ ' pri' if booking_auto else '' }}" type="submit">예약 자동화 {{ '켜짐' if booking_auto else '꺼짐' }}</button>
+    </form>
+    <form class="inline" method="post" action="/board/settle" style="margin-left:10px" onsubmit="return confirm('정산내역을 사업주 번호로 보낼까요?');">
+        <button class="btn pri">일일정산</button>
+    </form>
+</div>
+
+<div class="main">
+    <div class="col grow">
+        <section class="pn">
+            <div class="ph"><span>객실 현황</span><span class="s">빨간 테두리 = 퇴실 30분 전 · 청소·입퇴실은 바로 반영</span></div>
+            <div class="pb">
+            {% include "rooms.html" %}
+            </div>
+        </section>
+    </div>
+
+    <div class="col" style="width:340px;flex:none">
+        <section class="pn pr">
+            <div class="ph"><span>가격 추천</span><span class="s"><a href="/price">대기 {{ rec_count }}건 · 전체 보기</a></span></div>
+            <div class="pb">
+            {% if top_rec %}
+                <div class="note">{{ top_rec.target_date_text }} · {{ top_rec.room_type_name }} {{ top_rec.stay_label }}</div>
+                <div class="row" style="margin:4px 0">
+                    <span style="font-size:15px">{{ top_rec.current_price|won }}원</span>
+                    <span>→</span>
+                    <span class="big">{{ top_rec.suggested_price|won }}원</span>
+                    <span class="{{ 'up' if top_rec.diff > 0 else 'dn' }}">{{ '▲' if top_rec.diff > 0 else '▼' }} {{ top_rec.change_rate if top_rec.change_rate > 0 else -top_rec.change_rate }}%</span>
+                </div>
+                <div class="note" style="margin-bottom:6px">{{ top_rec.ai_summary }}</div>
+                <form class="inline" method="post" action="/price/{{ top_rec.rec_id }}/apply">
+                    <button class="btn pr">적용</button>
+                </form>
+                <a class="btn" href="/price">근거 보기</a>
+                <table class="g" style="margin-top:8px">
+                    {% for r in recs %}
+                        {% if r.rec_id != top_rec.rec_id %}
+                        <tr><td>{{ r.target_date_text }}</td><td>{{ r.room_type_name }}</td>
+                            <td class="n">{{ r.current_price|won }} → <b class="pr-t">{{ r.suggested_price|won }}</b></td>
+                            <td class="{{ 'up' if r.diff > 0 else 'dn' }}">{{ '▲' if r.diff > 0 else '▼' }}</td></tr>
+                        {% endif %}
+                    {% endfor %}
+                </table>
+            {% else %}
+                <div class="note">대기 중인 가격 추천이 없습니다.</div>
+            {% endif %}
+            </div>
+        </section>
+
+        <section class="pn">
+            <div class="ph"><span>예약자 모아보기 (미배정)</span><span class="s">{{ unassigned|length }}명 · 객실로 끌어 놓기</span></div>
+            <div class="pb">
+                {% for r in unassigned %}
+                    <div class="guest g-{{ r.stay_type }}" draggable="true" data-res="{{ r.reservation_id }}">
+                        <span class="kind">{{ r.stay_label }}</span>
+                        <span class="who">
+                            <span class="ln"><b>{{ r.start_at_text }}</b> {{ r.guest_name }} <span class="note">{{ r.room_type_name }}</span></span>
+                            {% if r.channel_name %}<span class="from">{{ r.channel_name }}</span>{% endif %}
+                            {% if r.request_memo %}<span class="note">요청: {{ r.request_memo }}</span>{% endif %}
+                        </span>
+                    </div>
+                {% else %}
+                    <div class="note">오늘 배정할 예약이 없습니다.</div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+</div>
+
+<div class="ftr">
+    <span data-count="free">공실 {{ counts['s-free'] }}</span>
+    <span data-count="use">이용 중 {{ counts['s-use'] }}</span>
+    <span data-count="clean">청소 {{ counts['s-clean'] }}</span>
+    <span data-count="stop">판매중지 {{ counts['s-stop'] }}</span>
+    <span>인수인계 미확인 {{ handover_count }}건</span>
+    <span>미배정 예약 {{ unassigned|length }}건</span>
+</div>
+
+<div class="win" id="reportWin">
+    <div class="wt"><span>사장님께 보고</span><a href="#" onclick="closeWin('reportWin');return false">✕</a></div>
+    <form method="post" action="/board/report" class="pb">
+        <p class="note">현재 객실 현황과 오늘 판매가가 자동으로 들어가고, 아래 메모가 붙습니다. 문자는 보내지 않고 발송 기록에만 남깁니다.</p>
+        <textarea name="memo" placeholder="전달할 내용 (예: 403호 에어컨 기사 내일 10시 방문)"></textarea>
+        <div class="row" style="justify-content:flex-end;margin-top:8px">
+            <button type="button" class="btn" onclick="closeWin('reportWin')">취소</button>
+            <button class="btn pri">기록하기</button>
+        </div>
+    </form>
+</div>
+
+<div class="win" id="extendWin">
+    <div class="wt">
+        <span id="extendTitle">대실 연장</span>
+        <a href="#" onclick="closeWin('extendWin');return false">✕</a>
+    </div>
+    <div class="pb">
+        <p class="note">대실 연장 시 사용할 결제 수단을 선택해 주세요.</p>
+        <div style="display:flex;gap:8px;margin:14px 0">
+            <button type="button" class="btn extend-method" data-method="CARD" style="flex:1">카드</button>
+            <button type="button" class="btn extend-method" data-method="CASH" style="flex:1">현금</button>
+            <button type="button" class="btn extend-method" data-method="TRANSFER" style="flex:1">계좌이체</button>
+        </div>
+        <p class="note" id="extendSelected">결제 수단을 선택해 주세요.</p>
+        <div class="row" style="justify-content:flex-end;margin-top:12px">
+            <button type="button" class="btn" onclick="closeWin('extendWin')">취소</button>
+            <button type="button" class="btn pri" id="extendConfirm" disabled>연장 확정</button>
+        </div>
+    </div>
+</div>
+
+{% if rec_count > 0 %}
+<div class="toast" id="recToast" style="display:none">
+    <div class="wt"><span>새 가격 추천 {{ rec_count }}건</span><a href="#" onclick="hideToast();return false">✕</a></div>
+    <div class="pb">
+        {% if top_rec %}{{ top_rec.room_type_name }} {{ top_rec.target_date_text }}
+            {{ top_rec.current_price|won }} → <b class="pr-t">{{ top_rec.suggested_price|won }}</b><br>{% endif %}
+        <a class="btn pr sm" href="/price" style="margin-top:6px">추천 보기</a>
+    </div>
+</div>
+{% endif %}
+
+<div id="ctx"></div>
+<div class="win room" id="roomWin">
+    <div class="wt"><span>예약 정보</span><a href="#" onclick="closeWin('roomWin');return false">✕</a></div>
+    <div class="room-body" id="roomWinBody"></div>
+</div>
+<script src="/js/board.js?v=5"></script>
+{% endblock %}

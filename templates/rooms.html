@@ -1,0 +1,64 @@
+<div id="roomLive" data-free="{{ counts['s-free'] }}" data-use="{{ counts['s-use'] }}" data-clean="{{ counts['s-clean'] }}" data-stop="{{ counts['s-stop'] }}">
+{% for floor in floors %}
+    <div class="floor">
+        <div class="fl">{{ floor.floor }}F</div>
+        <div class="tiles">
+        {% for b in floor.rooms %}
+            <div class="tile {{ b.css }} {{ 'soon' if b.soon else '' }}" data-room="{{ b.room_id }}" data-no="{{ b.room_no }}"
+                 data-status="{{ b.status }}" data-res="{{ b.res_id or '' }}" data-resstatus="{{ b.res_status or '' }}" data-staytype="{{ b.stay_type or '' }}"
+                 data-undo="{{ '1' if b.undo_checkin else '0' }}" data-before="{{ b.status_before_label }}"
+                 data-memo="{{ b.board_memo or '' }}" data-reason="{{ b.block_reason or '' }}">
+                <div class="t"><b>{{ b.room_no }}</b><span class="ty">{{ b.room_type_name }}</span></div>
+                {% if b.status == 'INSPECTION' %}
+                    <div>점검 중</div>
+                    <div class="ty">{% if b.status_before_label %}이전 {{ b.status_before_label }}{% endif %}</div>
+                {% elif b.res_status == 'CHECKED_IN' %}
+                    <div>
+                        {% if b.status == 'STAY_CLEANING_PENDING' %}청소 대기
+                        {% elif b.status == 'CLEANING' and b.task_type == 'MIDSTAY' %}청소 중
+                        {% else %}{{ b.status_label }}{% endif %}
+                        {{ b.guest_name }}
+                    </div>
+                    {% if b.status == 'STAY_CLEANING_PENDING' or (b.status == 'CLEANING' and b.task_type == 'MIDSTAY') %}
+                        <div class="stay-clean">{{ '연박청소' if b.stay_type == 'CONSECUTIVE' else '숙박청소' }} · 손님 짐 있음</div>
+                    {% endif %}
+                    <div class="ty">~{{ b.end_at_text }}
+                        {% if b.stay_type == 'RENT' %}
+                            {% if b.minutes_left is not none and b.minutes_left < 0 %}
+                                <span style="color:#ff6b6b;font-weight:bold;">{{ b.left_text }}</span>
+                            {% else %}({{ b.left_text }}){% endif %}
+                        {% endif %}
+                        {% if b.stay_type == 'STAY' or b.stay_type == 'CONSECUTIVE' %}
+                            ({{ b.nights }}박)
+                            {% if b.minutes_left is not none and b.minutes_left < 0 %}
+                                <span style="color:#ff6b6b;font-weight:bold;">{{ b.left_text }}</span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="bt">{{ b.channel_name }} · {{ b.total_price|won }}</div>
+                {% elif b.status == 'MAINTENANCE' %}
+                    <div>판매중지</div>
+                {% elif b.task_id %}
+                    <div>{{ b.status_label }}</div>
+                    <div class="ty">{% if b.task_status == 'CLEANING' %}{{ b.task_started_at_text }} 시작{% endif %}</div>
+                {% elif b.res_status == 'RESERVED' %}
+                    <div>공실 · 배정됨</div>
+                    <div class="ty">{{ b.guest_name }} {{ b.start_at_text }} 입실 예정</div>
+                    <div class="bt">대 {{ b.rent_price|won }} / 숙 {{ b.stay_price|won }}</div>
+                {% else %}
+                    <div>{{ b.status_label }}</div>
+                    <div class="bt">대 {{ b.rent_price|won }} / 숙 {{ b.stay_price|won }}</div>
+                {% endif %}
+                {% if b.status == 'MAINTENANCE' %}
+                    <div class="stop-bar">{{ b.block_reason or '판매중지' }}</div>
+                {% endif %}
+                {% if b.status != 'MAINTENANCE' and b.memo_label %}
+                    <div class="memo-bar">{{ b.memo_label }}</div>
+                    {% if b.memo_side %}<div class="memo-side">{{ b.memo_side }}</div>{% endif %}
+                {% endif %}
+            </div>
+        {% endfor %}
+        </div>
+    </div>
+{% endfor %}
+</div>
